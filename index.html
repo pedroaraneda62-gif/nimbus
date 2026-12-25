@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nimbus</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:Roboto,sans-serif}
+.tela{position:fixed;top:0;left:0;right:0;bottom:0;display:none;flex-direction:column;overflow-y:auto;padding:10px 12px 12px;background:linear-gradient(#5bc8ff,#aee3ff 60%,#d3f3df)}
+#mapa{display:flex;padding-bottom:0}
+.tela>*{flex-shrink:0;margin-bottom:9px}
+h1{color:#fff;text-shadow:0 3px 6px rgba(0,60,120,.35)}
+h1 span{color:#ffe66d}
+.topo,.linha{display:flex;justify-content:space-between;align-items:center}
+input{min-width:0;padding:12px 16px;border:3px solid #fff;border-radius:30px;font-size:16px;background:#f2faff;box-shadow:inset 0 3px 6px rgba(0,80,140,.18),0 4px 8px rgba(0,80,140,.18)}
+#lugar{flex:1;margin-right:8px}
+button{border:3px solid #fff;border-radius:30px;padding:10px 20px;color:#fff;font-size:16px;font-weight:bold;text-shadow:0 1px 3px rgba(0,0,0,.35);box-shadow:0 4px 8px rgba(0,80,140,.25)}
+.verde{background:linear-gradient(#7ee05a,#2f9e22 55%,#55cc3c)}
+.azul{background:linear-gradient(#8fd8ff,#2b93e0 55%,#58bdf5)}
+#config{padding:4px 10px;font-size:20px}
+.caixa{background:linear-gradient(#f4fbff,#c9ecff);border:3px solid #fff;border-radius:22px;padding:12px;color:#0b3d5c;box-shadow:0 4px 10px rgba(0,80,140,.2)}
+#mapa>#map{flex:1 1 0;min-height:0;border:4px solid #fff;border-radius:24px;margin-bottom:0}
+#mapa>.barra{margin:0;padding:4px 0;text-align:center}
+#abrir{padding:4px 28px}
+#agenda input{width:100%;margin-bottom:8px}
+#agenda .caixa{margin-bottom:9px}
+.item b{display:block}
+.item button{padding:4px 14px;margin-top:6px;font-size:13px;background:#e0567a}
+#ajustes button{display:block;width:100%;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="tela" id="mapa">
+  <div class="topo">
+    <h1>☁️ Nim<span>bus</span></h1>
+    <button class="azul" id="config">⚙️</button>
+  </div>
+  <div class="linha">
+    <input id="lugar" data-p="cidade">
+    <button class="verde" id="buscar" data-t="buscar"></button>
+  </div>
+  <div class="caixa">🌍 <span id="frase"></span></div>
+  <div id="map"></div>
+  <div class="barra"><button class="azul" id="abrir">📅 <span data-t="calendario"></span></button></div>
+</div>
+
+<div class="tela" id="agenda">
+  <h1>📅 <b data-t="titulo"></b></h1>
+  <div class="caixa">
+    <input id="texto" data-p="compromisso">
+    <input id="onde" data-p="onde">
+    <input type="date" id="data">
+    <input type="time" id="hora">
+    <button class="verde" id="salvar" data-t="salvar"></button>
+    <p id="aviso"></p>
+  </div>
+  <div id="lista"></div>
+  <button class="azul voltar" data-t="voltar"></button>
+</div>
+
+<div class="tela" id="ajustes">
+  <h1>⚙️ <span data-t="config"></span></h1>
+  <div class="caixa">
+    <b data-t="idioma"></b>
+    <button class="azul" data-l="pt">Português</button>
+    <button class="azul" data-l="en">English</button>
+    <button class="azul" data-l="es">Español</button>
+  </div>
+  <button class="azul voltar" data-t="voltar"></button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var textos = {
+  pt: { codigo:'pt-BR', cidade:'Cidade, bairro ou país', buscar:'Buscar', inicio:'Pesquise um lugar para ver o céu dele', calendario:'Calendário', titulo:'Calen<span>dário</span>', compromisso:'Seu compromisso', onde:'Lugar (cidade ou bairro)', salvar:'Salvar', voltar:'Voltar ao mapa', config:'Configurações', idioma:'Idioma', buscando:'Buscando...', nao:'Lugar não encontrado', erro:'Erro na busca. Tente de novo.', semmapa:'O mapa não carregou. Toque em Atualizar.', semprev:'Sem previsão para essa data (só até 16 dias)', falha:'Não consegui buscar a previsão', preencha:'Preencha compromisso, lugar, data e hora', salvando:'Salvando...', salvo:'Compromisso salvo ✅', apagar:'Apagar', guarda:'🌧️ Leve guarda-chuva', calor:'🏖️ Calor e tempo firme', sair:'⛅ Dá pra sair', chuva:'chuva', agora:'agora' },
+  en: { codigo:'en-US', cidade:'City, neighborhood or country', buscar:'Search', inicio:'Search for a place to see its sky', calendario:'Calendar', titulo:'Calen<span>dar</span>', compromisso:'Your appointment', onde:'Place (city or neighborhood)', salvar:'Save', voltar:'Back to map', config:'Settings', idioma:'Language', buscando:'Searching...', nao:'Place not found', erro:'Search failed. Try again.', semmapa:'The map did not load. Tap refresh.', semprev:'No forecast for this date (up to 16 days)', falha:'Could not get the forecast', preencha:'Fill in appointment, place, date and time', salvando:'Saving...', salvo:'Appointment saved ✅', apagar:'Delete', guarda:'🌧️ Take an umbrella', calor:'🏖️ Warm and dry', sair:'⛅ Good to go out', chuva:'rain', agora:'now' },
+  es: { codigo:'es-ES', cidade:'Ciudad, barrio o país', buscar:'Buscar', inicio:'Busca un lugar para ver su cielo', calendario:'Calendario', titulo:'Calen<span>dario</span>', compromisso:'Tu compromiso', onde:'Lugar (ciudad o barrio)', salvar:'Guardar', voltar:'Volver al mapa', config:'Ajustes', idioma:'Idioma', buscando:'Buscando...', nao:'Lugar no encontrado', erro:'Error en la búsqueda. Inténtalo otra vez.', semmapa:'El mapa no cargó. Toca actualizar.', semprev:'Sin pronóstico para esa fecha (hasta 16 días)', falha:'No pude obtener el pronóstico', preencha:'Completa compromiso, lugar, fecha y hora', salvando:'Guardando...', salvo:'Compromiso guardado ✅', apagar:'Borrar', guarda:'🌧️ Lleva paraguas', calor:'🏖️ Calor y sin lluvia', sair:'⛅ Se puede salir', chuva:'lluvia', agora:'ahora' }
+};
+var $ = function (id) { return document.getElementById(id); };
+var idioma = 'pt', itens = [], map = null, marcador, atual = null;
+try {
+  itens = JSON.parse(localStorage.getItem('nimbus')) || [];
+  idioma = localStorage.getItem('nimbus-idioma') || 'pt';
+} catch (e) {}
+if (!textos[idioma]) idioma = 'pt';
+function t(k) { return textos[idioma][k]; }
+
+if (window.L) {
+  map = L.map('map').setView([-25.442, -49.265], 15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
+}
+
+function tela(id) {
+  ['mapa', 'agenda', 'ajustes'].forEach(function (n) { $(n).style.display = n === id ? 'flex' : 'none'; });
+  if (id === 'mapa' && map) map.invalidateSize();
+  if (id === 'agenda') listar();
+}
+
+async function achar(q) {
+  var r = await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=' + idioma + '&q=' + encodeURIComponent(q))).json();
+  return r.length ? { lat: r[0].lat, lon: r[0].lon, nome: r[0].display_name.split(',')[0] } : null;
+}
+
+async function previsao(local, data, hora) {
+  var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + local.lat + '&longitude=' + local.lon +
+    '&hourly=temperature_2m,precipitation_probability&timezone=auto&forecast_days=16';
+  var d = (await (await fetch(u)).json()).hourly;
+  var i = data ? d.time.indexOf(data + 'T' + hora.slice(0, 2) + ':00') : -1;
+  if (!data) {
+    var agora = Date.now();
+    var r = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + local.lat + '&longitude=' + local.lon + '&current=temperature_2m&timezone=auto')).json();
+    i = d.time.indexOf(r.current.time.slice(0, 13) + ':00');
+  }
+  if (i < 0 || d.temperature_2m[i] === null) return t('semprev');
+  var temp = Math.round(d.temperature_2m[i]), chuva = d.precipitation_probability[i];
+  var dica = chuva >= 60 ? t('guarda') : temp >= 26 && chuva < 30 ? t('calor') : t('sair');
+  return dica + ': ' + temp + '°C, ' + t('chuva') + ' ' + chuva + '%';
+}
+
+async function mostrarAtual() {
+  if (!atual) { $('frase').textContent = map ? t('inicio') : t('semmapa'); return; }
+  try { $('frase').textContent = atual.nome + ' ' + t('agora') + ': ' + await previsao(atual); }
+  catch (e) { $('frase').textContent = t('falha'); }
+}
+
+function traduzir() {
+  document.documentElement.lang = t('codigo');
+  document.querySelectorAll('[data-t]').forEach(function (el) { el.innerHTML = t(el.dataset.t); });
+  document.querySelectorAll('[data-p]').forEach(function (el) { el.placeholder = t(el.dataset.p); });
+  document.querySelectorAll('[data-l]').forEach(function (el) {
+    el.className = el.dataset.l === idioma ? 'verde' : 'azul';
+  });
+  $('aviso').textContent = '';
+  mostrarAtual();
+}
+
+$('buscar').onclick = async function () {
+  var q = $('lugar').value.trim();
+  if (!q) return;
+  $('frase').textContent = t('buscando');
+  try {
+    var local = await achar(q);
+    if (!local) { $('frase').textContent = t('nao'); return; }
+    atual = local;
+    if (map) {
+      map.setView([local.lat, local.lon], 13);
+      if (marcador) marcador.remove();
+      marcador = L.circleMarker([local.lat, local.lon], { radius: 9 }).addTo(map);
+    }
+    mostrarAtual();
+  } catch (e) { $('frase').textContent = t('erro'); }
+};
+
+function guardar() {
+  try { localStorage.setItem('nimbus', JSON.stringify(itens)); } catch (e) {}
+}
+
+function listar() {
+  $('lista').textContent = '';
+  itens.forEach(function (c, n) {
+    var div = document.createElement('div');
+    div.className = 'caixa item';
+    var titulo = document.createElement('b');
+    titulo.textContent = '📌 ' + c.texto;
+    var quando = document.createElement('p');
+    quando.textContent = new Date(c.data + 'T12:00').toLocaleDateString(t('codigo')) + (c.hora ? ' - ' + c.hora : '') + (c.local ? ' - ' + c.local.nome : '');
+    var tempo = document.createElement('p');
+    var apagar = document.createElement('button');
+    apagar.textContent = t('apagar');
+    apagar.onclick = function () { itens.splice(n, 1); guardar(); listar(); };
+    div.append(titulo, quando, tempo, apagar);
+    $('lista').appendChild(div);
+    if (c.local && c.hora) {
+      tempo.textContent = t('buscando');
+      previsao(c.local, c.data, c.hora)
+        .then(function (r) { tempo.textContent = r; })
+        .catch(function () { tempo.textContent = t('falha'); });
+    }
+  });
+}
+
+$('salvar').onclick = async function () {
+  var texto = $('texto').value.trim(), onde = $('onde').value.trim();
+  var data = $('data').value, hora = $('hora').value;
+  if (!texto || !onde || !data || !hora) { $('aviso').textContent = t('preencha'); return; }
+  $('aviso').textContent = t('salvando');
+  try {
+    var local = await achar(onde);
+    if (!local) { $('aviso').textContent = t('nao'); return; }
+    itens.push({ texto: texto, local: local, data: data, hora: hora });
+    guardar();
+    listar();
+    $('texto').value = '';
+    $('aviso').textContent = t('salvo');
+  } catch (e) { $('aviso').textContent = t('erro'); }
+};
+
+$('abrir').onclick = function () { tela('agenda'); };
+$('config').onclick = function () { tela('ajustes'); };
+document.querySelectorAll('.voltar').forEach(function (b) { b.onclick = function () { tela('mapa'); }; });
+document.querySelectorAll('[data-l]').forEach(function (b) {
+  b.onclick = function () {
+    idioma = b.dataset.l;
+    try { localStorage.setItem('nimbus-idioma', idioma); } catch (e) {}
+    traduzir();
+  };
+});
+traduzir();
+</script>
+</body>
+</html>
